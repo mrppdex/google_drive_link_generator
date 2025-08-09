@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Google Drive Direct Link Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white flex items-center justify-center min-h-screen">
+
+    <div class="w-full max-w-2xl mx-auto p-4">
+        <div class="bg-gray-800 border border-gray-700 rounded-2xl shadow-2xl p-6 md:p-10">
+            <div class="text-center">
+                <h1 class="text-3xl md:text-4xl font-bold text-white mb-2">Google Drive Direct Link Generator</h1>
+                <p class="text-gray-400 mb-8">Paste your Google Drive share link to get a direct, embeddable image link.</p>
+            </div>
+
+            <!-- Input Section -->
+            <div class="space-y-4">
+                <div>
+                    <label for="gdrive-link" class="text-sm font-medium text-gray-300 sr-only">Google Drive Link</label>
+                    <input type="text" id="gdrive-link" class="w-full p-4 bg-gray-900 border border-gray-600 rounded-lg text-white placeholder-gray-500 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="Paste your Google Drive share link here...">
+                </div>
+                <div class="flex items-center space-x-4">
+                    <input type="checkbox" id="thumbnail-checkbox" class="h-5 w-5 rounded text-blue-600 focus:ring-blue-500 bg-gray-700 border-gray-600">
+                    <label for="thumbnail-checkbox" class="text-gray-300">Generate Thumbnail</label>
+                    <input type="number" id="thumbnail-size" class="w-24 p-2 bg-gray-900 border border-gray-600 rounded-lg text-white placeholder-gray-500 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition hidden" placeholder="Size (px)">
+                </div>
+                <button onclick="generateLink()" class="w-full p-4 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-800 focus:ring-blue-500 transition-transform transform hover:scale-105">
+                    Generate Direct Link
+                </button>
+            </div>
+
+            <!-- Result Section -->
+            <div id="result-section" class="mt-8 hidden fade-in">
+                <label for="direct-link" class="text-sm font-medium text-gray-300 block mb-2">Your Direct Image Link:</label>
+                <div class="flex items-center space-x-2 bg-gray-900 border border-gray-600 rounded-lg p-1">
+                    <input type="text" id="direct-link" class="flex-grow p-3 bg-transparent text-green-400 border-0 focus:ring-0" readonly>
+                    <button onclick="copyLink()" id="copy-button" class="px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-900 focus:ring-green-500 transition">
+                        Copy
+                    </button>
+                </div>
+            </div>
+
+            <!-- Error Message -->
+            <div id="error-message" class="mt-6 text-center text-red-400 font-medium hidden fade-in">
+                <p>Could not generate link. Please check if you have entered a valid Google Drive share link.</p>
+            </div>
+             <!-- Message Box for copy-->
+            <div id="message-box" class="fixed top-5 right-5 bg-green-500 text-white py-2 px-4 rounded-lg shadow-lg hidden fade-in">
+                Link copied to clipboard!
+            </div>
+        </div>
+        <footer class="text-center mt-8 text-gray-500 text-sm">
+            <p>This tool creates a direct link for viewing. Ensure your file's sharing settings are set to "Anyone with the link".</p>
+        </footer>
+    </div>
+
+    <script>
+        // --- DOM Elements ---
+        const gdriveLinkInput = document.getElementById('gdrive-link');
+        const resultSection = document.getElementById('result-section');
+        const directLinkInput = document.getElementById('direct-link');
+        const errorMessage = document.getElementById('error-message');
+        const copyButton = document.getElementById('copy-button');
+        const messageBox = document.getElementById('message-box');
+        const thumbnailCheckbox = document.getElementById('thumbnail-checkbox');
+        const thumbnailSizeInput = document.getElementById('thumbnail-size');
+
+        thumbnailCheckbox.addEventListener('change', () => {
+            thumbnailSizeInput.classList.toggle('hidden', !thumbnailCheckbox.checked);
+        });
+
+        /**
+         * Generates a direct link from a Google Drive shareable URL.
+         */
+        function generateLink() {
+            const url = gdriveLinkInput.value;
+            if (!url) {
+                showError("Please paste a link first.");
+                return;
+            }
+
+            // Regex to extract the file ID from various Google Drive URL formats
+            const regex = /\/d\/([a-zA-Z0-9_-]+)/;
+            const match = url.match(regex);
+
+            if (match && match[1]) {
+                const fileId = match[1];
+                let directLink;
+
+                if (thumbnailCheckbox.checked) {
+                    const size = thumbnailSizeInput.value || 800; // Default size
+                    directLink = `https://lh3.googleusercontent.com/d/${fileId}=w${size}-h${size}-c`;
+                } else {
+                    directLink = `https://lh3.googleusercontent.com/d/${fileId}`;
+                }
+                
+                directLinkInput.value = directLink;
+                resultSection.classList.remove('hidden');
+                errorMessage.classList.add('hidden');
+                copyButton.textContent = 'Copy';
+                copyButton.classList.remove('bg-gray-500');
+                copyButton.classList.add('bg-green-600');
+
+            } else {
+                showError("Invalid Google Drive URL. Please make sure it's a valid file sharing link.");
+            }
+        }
+
+        /**
+         * Copies the generated direct link to the clipboard.
+         */
+        function copyLink() {
+            // Create a temporary textarea to hold the text and copy it
+            const tempTextArea = document.createElement('textarea');
+            tempTextArea.value = directLinkInput.value;
+            document.body.appendChild(tempTextArea);
+            tempTextArea.select();
+            try {
+                document.execCommand('copy');
+                showMessage("Link copied to clipboard!");
+                copyButton.textContent = 'Copied!';
+                copyButton.classList.remove('bg-green-600');
+                copyButton.classList.add('bg-gray-500');
+
+            } catch (err) {
+                showError('Failed to copy the link.');
+            }
+            document.body.removeChild(tempTextArea);
+        }
+
+        /**
+         * Displays an error message.
+         * @param {string} message - The error message to display.
+         */
+        function showError(messageText) {
+            errorMessage.textContent = messageText;
+            errorMessage.classList.remove('hidden');
+            resultSection.classList.add('hidden');
+        }
+
+        /**
+         * Shows a temporary success message.
+         * @param {string} message - The message to display.
+         */
+        function showMessage(message) {
+            messageBox.textContent = message;
+            messageBox.classList.remove('hidden');
+            setTimeout(() => {
+                messageBox.classList.add('hidden');
+            }, 3000); // Hide after 3 seconds
+        }
+
+        // Add event listener for 'Enter' key on the input field
+        gdriveLinkInput.addEventListener('keypress', function(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault(); // Prevent form submission
+                generateLink();
+            }
+        });
+
+    </script>
+</body>
+</html>
+```
+This video explains how to use Google Drive images in HTML and on websit
